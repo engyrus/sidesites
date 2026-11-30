@@ -219,38 +219,30 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 const MENU_OPEN_FULL = 'open-link-full';
-const MENU_OPEN_PANE = 'open-link-pane';
 const MENU_OPEN_TOP = 'open-link-top';
 const MENU_OPEN_BOTTOM = 'open-link-bottom';
-const LINK_URL_PATTERNS = ['http://*/*', 'https://*/*'];
+const MENU_CONTEXTS = ['link', 'page', 'frame'];
+const MENU_URL_PATTERNS = ['http://*/*', 'https://*/*'];
 
 function setupContextMenus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_OPEN_FULL,
       title: 'Open in SideSites',
-      contexts: ['link'],
-      targetUrlPatterns: LINK_URL_PATTERNS,
-    });
-    chrome.contextMenus.create({
-      id: MENU_OPEN_PANE,
-      title: 'Open in SideSites Panel',
-      contexts: ['link'],
-      targetUrlPatterns: LINK_URL_PATTERNS,
+      contexts: MENU_CONTEXTS,
+      documentUrlPatterns: MENU_URL_PATTERNS,
     });
     chrome.contextMenus.create({
       id: MENU_OPEN_TOP,
-      parentId: MENU_OPEN_PANE,
-      title: 'Top',
-      contexts: ['link'],
-      targetUrlPatterns: LINK_URL_PATTERNS,
+      title: 'Open in Top Panel',
+      contexts: MENU_CONTEXTS,
+      documentUrlPatterns: MENU_URL_PATTERNS,
     });
     chrome.contextMenus.create({
       id: MENU_OPEN_BOTTOM,
-      parentId: MENU_OPEN_PANE,
-      title: 'Bottom',
-      contexts: ['link'],
-      targetUrlPatterns: LINK_URL_PATTERNS,
+      title: 'Open in Bottom Panel',
+      contexts: MENU_CONTEXTS,
+      documentUrlPatterns: MENU_URL_PATTERNS,
     });
   });
 }
@@ -274,14 +266,21 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
         : info.menuItemId === MENU_OPEN_BOTTOM
           ? 'bottom'
           : null;
-  if (!target || !tab?.windowId) return;
-  const url = normalizeUrl(info.linkUrl);
+  if (!target) return;
+  const rawUrl = info.linkUrl ?? info.frameUrl ?? info.pageUrl;
+  const url = normalizeUrl(rawUrl);
   if (!url) return;
 
+  const hasWindow = typeof tab?.windowId === 'number' && tab.windowId >= 0;
   // Open the side panel synchronously while the click's user gesture is still active.
-  chrome.sidePanel.open({ windowId: tab.windowId }).catch(console.error);
+  if (hasWindow) {
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch(console.error);
+  }
 
   (async () => {
+    const windowId = hasWindow ? tab.windowId : (await chrome.windows.getLastFocused()).id;
+    if (typeof windowId !== 'number' || windowId < 0) return;
+
     const sites = await getSites();
     const saved = sites.find((s) => s.url === url);
     const site = saved ?? {
@@ -292,7 +291,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
       fit: false,
     };
 
-    const key = windowKey(tab.windowId);
+    const key = windowKey(windowId);
     let payload;
     if (target === 'full') {
       payload = { ...toPayload(site), ts: Date.now() };

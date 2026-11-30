@@ -23,7 +23,7 @@ browser's native side panel, including sites that normally refuse to be shown in
   - **Back**, **Forward**, and **Reload** buttons to navigate the sidebar's history or reload the current page in place (without resetting to the site's starting URL).
 - **One-click popular sites & bookmarks**: The settings page includes categorized buttons (Chat, Music, AI assistants, Productivity,
   Reference, Social, Shopping) to add popular sites with sensible defaults, plus a **From bookmark…** picker under **Add a site** to add any browser bookmark.
-- **Link context menus**: Right-click any link on a web page to choose **Open in SideSites** (full panel) or **Open in SideSites Panel** → **Top** / **Bottom**.
+- **Context menus**: Right-click any link, page, or frame (`<iframe>`) and open the **SideSites** menu to choose **Open in SideSites**, **Open in Top Panel**, or **Open in Bottom Panel**.
 - **Keyboard friendly**: In the menu, press **`1`**–**`9`** to open the corresponding site, or use the arrow keys and **`Enter`**.
 - **Manage sites and settings…**: Located below your saved sites (and pairs) to open the three-tabbed settings page (**Sites**, **Pairs**, and **Settings**).
 - **Open any URL**: Below **Manage sites and settings…**, you'll find:
@@ -91,7 +91,7 @@ Back/Forward/Reload navigation from the menu.
 - **`storage`**: Stores the user's configured site list (`chrome.storage.sync`), UI preferences and per-site fit dimensions
   (`chrome.storage.local`), and per-window active sidebar state (`chrome.storage.session`).
 - **`favicon`**: Displays site favicons in the extension popup menu and settings page using Chrome's built-in `/_favicon/` cache.
-- **`contextMenus`**: Adds **Open in SideSites** and **Open in SideSites Panel** (**Top** / **Bottom**) options to the right-click context menu for links.
+- **`contextMenus`**: Adds **Open in SideSites**, **Open in Top Panel**, and **Open in Bottom Panel** options to the right-click context menu for links, pages, and frames.
 - **`bookmarks`**: Reads the user's browser bookmarks for the **From bookmark…** picker in the settings page.
 - **`host_permissions` (`<all_urls>`)**: Required because users can add any URL to the side panel (and sites frequently redirect
   across authentication domains), which is needed by `declarativeNetRequest`, `browsingData`, `scripting`, and the

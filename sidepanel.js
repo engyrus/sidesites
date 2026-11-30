@@ -14,6 +14,33 @@ document.getElementById('manage').addEventListener('click', () => chrome.runtime
 
 const { id: windowId } = await chrome.windows.getCurrent();
 const myKey = windowKey(windowId);
+
+// Keep a port open to the background worker so it knows when this window's side panel is visible.
+let panelPort = null;
+function reportVisibility() {
+  try {
+    panelPort?.postMessage({ type: 'visibility', visible: document.visibilityState === 'visible' });
+  } catch {}
+}
+function connectPanelPort() {
+  try {
+    panelPort = chrome.runtime.connect({ name: `sidepanel:${windowId}` });
+    reportVisibility();
+    panelPort.onDisconnect.addListener(() => {
+      panelPort = null;
+      setTimeout(() => {
+        if (document.visibilityState !== 'hidden') connectPanelPort();
+      }, 500);
+    });
+  } catch {}
+}
+document.addEventListener('visibilitychange', reportVisibility);
+window.addEventListener('pagehide', () => {
+  try {
+    panelPort?.postMessage({ type: 'visibility', visible: false });
+  } catch {}
+});
+connectPanelPort();
 const {
   [SITE_FIT_KEY]: savedFits = {},
   [SPLIT_RATIO_KEY]: savedRatio = 0.5,
@@ -388,7 +415,7 @@ function showEmpty() {
   chrome.storage.session.remove(currentPageKey(windowId));
 }
 
-async function loadPane(pane, site, { forceReload = false } = {}) {
+async function loadPane(pane, site, { forceReload = false, initialUrl = null } = {}) {
   const sameSite =
     !forceReload &&
     pane.site &&
@@ -404,19 +431,20 @@ async function loadPane(pane, site, { forceReload = false } = {}) {
   }
 
   const token = ++pane.loadToken;
+  const targetUrl = initialUrl || site.url;
   const remembered = savedFits[siteFitKey(site)];
   pane.requiredWidth = remembered?.requiredWidth ?? 0;
-  pane.currentUrl = site.url;
+  pane.currentUrl = targetUrl;
   applyFitScale(pane);
   updateDocumentTitle();
   syncCurrentPage();
 
   // Make sure the header-rewriting rules (including this site's user agent) are in place, and any
   // stale service worker is gone, before we try to frame it.
-  await chrome.runtime.sendMessage({ type: 'ensure-rules', site }).catch(() => {});
+  await chrome.runtime.sendMessage({ type: 'ensure-rules', site: { ...site, url: targetUrl } }).catch(() => {});
   if (token !== pane.loadToken) return; // another site was chosen meanwhile
 
-  pane.frame.src = site.url;
+  pane.frame.src = targetUrl;
   if (pane.name === focusedPane || !splitMode) {
     chrome.storage.local.set({ [LAST_SITE_KEY]: site.id });
   }
@@ -432,7 +460,7 @@ async function loadPane(pane, site, { forceReload = false } = {}) {
   }
 }
 
-async function applyRequest(request, sites) {
+async function applyRequest(request, sites, { restoreUrls = null } = {}) {
   empty.hidden = true;
   if (request.mode === 'split') {
     if (splitMode && request.swap) {
@@ -448,14 +476,20 @@ async function applyRequest(request, sites) {
     setFocusedPane(request.focused === 'bottom' ? 'bottom' : 'top', { persist: false });
     if (topSite) {
       hidePanePicker(panes.top);
-      await loadPane(panes.top, topSite, { forceReload: request.reloadPane === 'top' });
+      await loadPane(panes.top, topSite, {
+        forceReload: request.reloadPane === 'top',
+        initialUrl: restoreUrls?.topUrl ?? null,
+      });
     } else {
       clearPane(panes.top);
       showPanePicker(panes.top, sites);
     }
     if (bottomSite) {
       hidePanePicker(panes.bottom);
-      await loadPane(panes.bottom, bottomSite, { forceReload: request.reloadPane === 'bottom' });
+      await loadPane(panes.bottom, bottomSite, {
+        forceReload: request.reloadPane === 'bottom',
+        initialUrl: restoreUrls?.bottomUrl ?? null,
+      });
     } else {
       clearPane(panes.bottom);
       showPanePicker(panes.bottom, sites);
@@ -481,7 +515,10 @@ async function applyRequest(request, sites) {
     clearPane(panes.bottom);
     setFocusedPane('top', { persist: false });
     hidePanePicker(panes.top);
-    await loadPane(panes.top, site, { forceReload: !request.keepIfSame });
+    await loadPane(panes.top, site, {
+      forceReload: !request.keepIfSame,
+      initialUrl: restoreUrls?.topUrl ?? restoreUrls?.url ?? null,
+    });
   }
 }
 
@@ -495,6 +532,7 @@ function syncCurrentPage() {
       url,
       topUrl: panes.top.currentUrl ?? panes.top.site?.url ?? null,
       bottomUrl: splitMode ? (panes.bottom.currentUrl ?? panes.bottom.site?.url ?? null) : null,
+      requestTs: lastRequestTs,
     },
   });
 }
@@ -538,12 +576,14 @@ function resolve(request, sites) {
 /** Load the site requested for this window, else the last site shown, else the first one. */
 async function loadInitial() {
   const sites = await getSites();
-  const { [myKey]: request } = await chrome.storage.session.get(myKey);
+  const curKey = currentPageKey(windowId);
+  const { [myKey]: request, [curKey]: cur } = await chrome.storage.session.get([myKey, curKey]);
   const { [LAST_SITE_KEY]: lastId } = await chrome.storage.local.get(LAST_SITE_KEY);
 
   if (request) {
     lastRequestTs = request.ts;
-    await applyRequest(request, sites);
+    const restoreUrls = cur?.requestTs === request.ts ? cur : null;
+    await applyRequest(request, sites, { restoreUrls });
     return;
   }
   const site = sites.find((s) => s.id === lastId) ?? sites[0];

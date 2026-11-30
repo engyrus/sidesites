@@ -13,7 +13,7 @@
 
 import {
   getSites, originOf, relatedOriginsOf, ruleDomainsForSite, isMobile, mobileUserAgent,
-  windowKey, currentPageKey, SITES_KEY,
+  windowKey, currentPageKey, newId, normalizeUrl, hostnameOf, SITES_KEY, UA_DESKTOP,
 } from './sites.js';
 
 const RULE_SPOOF_NAVIGATION = 1;
@@ -218,16 +218,195 @@ chrome.storage.onChanged.addListener((changes, area) => {
   pendingCacheClear = clearCachedFramingHeaders(changed).catch(console.error);
 });
 
+const MENU_OPEN_FULL = 'open-link-full';
+const MENU_OPEN_PANE = 'open-link-pane';
+const MENU_OPEN_TOP = 'open-link-top';
+const MENU_OPEN_BOTTOM = 'open-link-bottom';
+const LINK_URL_PATTERNS = ['http://*/*', 'https://*/*'];
+
+function setupContextMenus() {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: MENU_OPEN_FULL,
+      title: 'Open in SideSites',
+      contexts: ['link'],
+      targetUrlPatterns: LINK_URL_PATTERNS,
+    });
+    chrome.contextMenus.create({
+      id: MENU_OPEN_PANE,
+      title: 'Open in SideSites Panel',
+      contexts: ['link'],
+      targetUrlPatterns: LINK_URL_PATTERNS,
+    });
+    chrome.contextMenus.create({
+      id: MENU_OPEN_TOP,
+      parentId: MENU_OPEN_PANE,
+      title: 'Top',
+      contexts: ['link'],
+      targetUrlPatterns: LINK_URL_PATTERNS,
+    });
+    chrome.contextMenus.create({
+      id: MENU_OPEN_BOTTOM,
+      parentId: MENU_OPEN_PANE,
+      title: 'Bottom',
+      contexts: ['link'],
+      targetUrlPatterns: LINK_URL_PATTERNS,
+    });
+  });
+}
+
+function toPayload(site) {
+  return {
+    id: site.id,
+    title: site.title,
+    url: site.url,
+    userAgent: site.userAgent ?? UA_DESKTOP,
+    fit: Boolean(site.fit),
+  };
+}
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  const target =
+    info.menuItemId === MENU_OPEN_FULL
+      ? 'full'
+      : info.menuItemId === MENU_OPEN_TOP
+        ? 'top'
+        : info.menuItemId === MENU_OPEN_BOTTOM
+          ? 'bottom'
+          : null;
+  if (!target || !tab?.windowId) return;
+  const url = normalizeUrl(info.linkUrl);
+  if (!url) return;
+
+  // Open the side panel synchronously while the click's user gesture is still active.
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(console.error);
+
+  (async () => {
+    const sites = await getSites();
+    const saved = sites.find((s) => s.url === url);
+    const site = saved ?? {
+      id: `adhoc:${newId()}`,
+      title: hostnameOf(url),
+      url,
+      userAgent: UA_DESKTOP,
+      fit: false,
+    };
+
+    const key = windowKey(tab.windowId);
+    let payload;
+    if (target === 'full') {
+      payload = { ...toPayload(site), ts: Date.now() };
+    } else {
+      const otherPane = target === 'top' ? 'bottom' : 'top';
+      const { [key]: req } = await chrome.storage.session.get(key);
+      const {
+        rememberSplitPane = false,
+        lastPaneSite: lastPaneSites = {},
+      } = await chrome.storage.local.get(['rememberSplitPane', 'lastPaneSite']);
+      const otherSite = req?.mode === 'split'
+        ? req[otherPane]
+        : (rememberSplitPane ? lastPaneSites[otherPane] ?? null : null);
+      payload = {
+        mode: 'split',
+        focused: target,
+        top: target === 'top' ? toPayload(site) : (otherSite ? toPayload(otherSite) : null),
+        bottom: target === 'bottom' ? toPayload(site) : (otherSite ? toPayload(otherSite) : null),
+        reloadPane: target,
+        ts: Date.now(),
+      };
+    }
+    await chrome.storage.session.set({ [key]: payload });
+  })().catch(console.error);
+});
+
+const panelVisibleByWindow = new Map();
+
+async function isPanelOpenInWindow(windowId) {
+  if (panelVisibleByWindow.has(windowId)) return panelVisibleByWindow.get(windowId);
+  if (chrome.runtime.getContexts) {
+    const contexts = await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] }).catch(() => []);
+    const open = contexts.some((c) => c.windowId === windowId);
+    panelVisibleByWindow.set(windowId, open);
+    return open;
+  }
+  return false;
+}
+
+async function syncActionPopupForWindow(windowId) {
+  if (typeof windowId !== 'number' || windowId < 0) return;
+  const key = windowKey(windowId);
+  const [{ [key]: req }, panelOpen, tabs] = await Promise.all([
+    chrome.storage.session.get(key),
+    isPanelOpenInWindow(windowId),
+    chrome.tabs.query({ windowId }).catch(() => []),
+  ]);
+  const popup = panelOpen || !req ? 'popup.html' : '';
+  await Promise.all(
+    tabs
+      .filter((t) => typeof t.id === 'number')
+      .map((t) => chrome.action.setPopup({ tabId: t.id, popup }).catch(() => {}))
+  );
+}
+
+async function syncAllActionPopups() {
+  const windows = await chrome.windows.getAll().catch(() => []);
+  await Promise.all(windows.map((w) => syncActionPopupForWindow(w.id)));
+}
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (!port.name.startsWith('sidepanel:')) return;
+  const windowId = Number(port.name.slice('sidepanel:'.length));
+  if (!Number.isFinite(windowId)) return;
+  panelVisibleByWindow.set(windowId, true);
+  syncActionPopupForWindow(windowId);
+  port.onMessage.addListener((msg) => {
+    if (msg?.type !== 'visibility') return;
+    panelVisibleByWindow.set(windowId, Boolean(msg.visible));
+    syncActionPopupForWindow(windowId);
+  });
+  port.onDisconnect.addListener(() => {
+    panelVisibleByWindow.set(windowId, false);
+    syncActionPopupForWindow(windowId);
+  });
+});
+
+chrome.action.onClicked.addListener((tab) => {
+  if (!tab?.windowId) return;
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(console.error);
+});
+
+chrome.tabs.onActivated.addListener(({ windowId }) => {
+  syncActionPopupForWindow(windowId);
+});
+
+chrome.tabs.onCreated.addListener((tab) => {
+  if (tab.windowId) syncActionPopupForWindow(tab.windowId);
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'session') return;
+  for (const key of Object.keys(changes)) {
+    if (!key.startsWith('win:')) continue;
+    const windowId = Number(key.slice(4));
+    if (Number.isFinite(windowId)) syncActionPopupForWindow(windowId);
+  }
+});
+
 chrome.runtime.onInstalled.addListener(() => {
   pendingCacheClear = clearAllConfiguredSites().catch(console.error);
+  setupContextMenus();
+  syncAllActionPopups();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   pendingCacheClear = clearAllConfiguredSites().catch(console.error);
+  setupContextMenus();
+  syncAllActionPopups();
 });
 
 // Session rules don't survive a browser restart, so (re)install them whenever the worker starts.
 updateRules();
+syncAllActionPopups();
 
 // The side panel asks for this before loading each site, so the rules are guaranteed to be in place
 // and up to date before the iframe makes its first request.
@@ -254,5 +433,6 @@ async function ensureReadyFor(site) {
 
 // Forget which site a window's sidebar was showing once the window is gone.
 chrome.windows.onRemoved.addListener((windowId) => {
+  panelVisibleByWindow.delete(windowId);
   chrome.storage.session.remove([windowKey(windowId), currentPageKey(windowId)]).then(updateRules);
 });

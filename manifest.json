@@ -16,7 +16,9 @@
     "browsingData",
     "storage",
     "favicon",
-    "scripting"
+    "scripting",
+    "contextMenus",
+    "bookmarks"
   ],
   "host_permissions": [
     "<all_urls>"

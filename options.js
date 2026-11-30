@@ -80,7 +80,7 @@ const POPULAR_CATEGORIES = [
     name: 'Productivity',
     sites: [
       { title: 'Google Calendar', url: 'https://calendar.google.com/' },
-      { title: 'Google Keep', url: 'https://keep.google.com/' },
+      { title: 'Google Keep', url: 'https://keep.google.com/', fit: true },
     ],
   },
   {
@@ -402,6 +402,124 @@ addForm.addEventListener('submit', (event) => {
   render();
   commit();
   addTitle.focus();
+});
+
+// ---- Bookmark picker ----
+
+const fromBookmarkBtn = document.getElementById('from-bookmark');
+const bookmarkDialog = document.getElementById('bookmark-dialog');
+const bookmarkClose = document.getElementById('bookmark-close');
+const bookmarkSearch = document.getElementById('bookmark-search');
+const bookmarkList = document.getElementById('bookmark-list');
+
+let bookmarkTree = [];
+
+function createBookmarkButton(node) {
+  const url = normalizeUrl(node.url);
+  if (!url) return null;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'bookmark-item';
+  btn.title = url;
+
+  const img = document.createElement('img');
+  img.alt = '';
+  img.src = faviconUrl(url, 32);
+
+  const title = document.createElement('span');
+  title.className = 'bookmark-title';
+  title.textContent = node.title?.trim() || hostnameOf(url);
+
+  const host = document.createElement('span');
+  host.className = 'bookmark-url';
+  host.textContent = hostnameOf(url);
+
+  btn.append(img, title, host);
+  btn.addEventListener('click', () => {
+    sites.push({
+      id: newId(),
+      title: node.title?.trim() || hostnameOf(url),
+      url,
+      userAgent: UA_DESKTOP,
+      fit: false,
+    });
+    render();
+    commit();
+    bookmarkDialog.close();
+  });
+  return btn;
+}
+
+function buildBookmarkNodes(nodes) {
+  const frag = document.createDocumentFragment();
+  for (const node of nodes) {
+    if (node.url) {
+      const btn = createBookmarkButton(node);
+      if (btn) frag.append(btn);
+    } else if (node.children?.length) {
+      const childFrag = buildBookmarkNodes(node.children);
+      if (!childFrag.childNodes.length) continue;
+      if (!node.title) {
+        frag.append(childFrag);
+        continue;
+      }
+      const details = document.createElement('details');
+      details.className = 'bookmark-folder';
+      details.open = true;
+      const summary = document.createElement('summary');
+      summary.textContent = node.title;
+      const childrenWrap = document.createElement('div');
+      childrenWrap.className = 'bookmark-folder-children';
+      childrenWrap.append(childFrag);
+      details.append(summary, childrenWrap);
+      frag.append(details);
+    }
+  }
+  return frag;
+}
+
+function collectBookmarks(nodes, out = []) {
+  for (const node of nodes) {
+    if (node.url && /^https?:/i.test(node.url)) out.push(node);
+    if (node.children?.length) collectBookmarks(node.children, out);
+  }
+  return out;
+}
+
+function renderBookmarks() {
+  bookmarkList.replaceChildren();
+  const q = bookmarkSearch.value.trim().toLowerCase();
+  if (q) {
+    const matches = collectBookmarks(bookmarkTree).filter(
+      (n) => (n.title ?? '').toLowerCase().includes(q) || (n.url ?? '').toLowerCase().includes(q)
+    );
+    for (const node of matches) {
+      const btn = createBookmarkButton(node);
+      if (btn) bookmarkList.append(btn);
+    }
+  } else {
+    bookmarkList.append(buildBookmarkNodes(bookmarkTree));
+  }
+  if (!bookmarkList.childNodes.length) {
+    const emptyMsg = document.createElement('p');
+    emptyMsg.className = 'muted';
+    emptyMsg.textContent = q ? 'No matching bookmarks.' : 'No bookmarks found.';
+    bookmarkList.append(emptyMsg);
+  }
+}
+
+fromBookmarkBtn.addEventListener('click', async () => {
+  bookmarkTree = await chrome.bookmarks.getTree();
+  bookmarkSearch.value = '';
+  renderBookmarks();
+  bookmarkDialog.showModal();
+  bookmarkSearch.focus();
+});
+
+bookmarkSearch.addEventListener('input', renderBookmarks);
+bookmarkClose.addEventListener('click', () => bookmarkDialog.close());
+bookmarkDialog.addEventListener('click', (event) => {
+  if (event.target === bookmarkDialog) bookmarkDialog.close();
 });
 
 // ---- Pairs ----

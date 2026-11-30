@@ -32,7 +32,10 @@
       </section>
 
       <section>
-        <h2>Add a site</h2>
+        <div class="section-header">
+          <h2>Add a site</h2>
+          <button id="from-bookmark" type="button" class="secondary">From bookmark&hellip;</button>
+        </div>
         <form id="add" autocomplete="off" novalidate>
           <label>
             <span>Title</span>
@@ -161,6 +164,15 @@
       </span>
     </li>
   </template>
+
+  <dialog id="bookmark-dialog" aria-labelledby="bookmark-dialog-title">
+    <div class="dialog-header">
+      <h2 id="bookmark-dialog-title">Add from bookmark</h2>
+      <button id="bookmark-close" type="button" class="dialog-close" title="Close" aria-label="Close">&#x2715;</button>
+    </div>
+    <input id="bookmark-search" type="search" placeholder="Filter bookmarks&hellip;" aria-label="Filter bookmarks" autocomplete="off">
+    <div id="bookmark-list" class="bookmark-list"></div>
+  </dialog>
 
   <script type="module" src="options.js"></script>
 </body>

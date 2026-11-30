@@ -5,8 +5,8 @@ browser's native side panel, including sites that normally refuse to be shown in
 
 ## Features
 
-- **Any site in the side panel**: Click the SideSites toolbar icon (or press **`Alt+Shift+S`**) to get a menu of your sites.
-  Choosing one opens the side panel if it isn't already open and loads that site in it.
+- **Any site in the side panel**: Click the SideSites toolbar icon (or press **`Alt+Shift+S`**) to open the menu of your sites.
+  Choosing one opens the side panel and loads that site. If you close the side panel or switch to another sidebar after opening a site (or split pair) in the current session, clicking the toolbar icon returns directly to your previous SideSites view (restoring the last navigated URL if it was closed); click it again while SideSites is visible to open the menu.
 - **Configurable site list**: The settings page lets you add, edit, remove, and rearrange sites (drag and drop, arrow buttons,
   or **`Alt+↑`/`Alt+↓`**). Each site has a title and a URL. The list syncs across your devices with your browser profile.
 - **Desktop or mobile version**: Each site has a **Desktop**/**Mobile** toggle. **Mobile** makes the site see your browser as
@@ -21,8 +21,9 @@ browser's native side panel, including sites that normally refuse to be shown in
   - **Fit** toggle (toggles zoom-to-fit on the current site immediately without reloading).
   - **Split** toggle (splits the sidebar into Top and Bottom panes, or exits split view).
   - **Back**, **Forward**, and **Reload** buttons to navigate the sidebar's history or reload the current page in place (without resetting to the site's starting URL).
-- **One-click popular sites**: The settings page includes categorized buttons (Chat, Music, AI assistants, Productivity,
-  Reference, Social, Shopping) to add popular sites with sensible defaults.
+- **One-click popular sites & bookmarks**: The settings page includes categorized buttons (Chat, Music, AI assistants, Productivity,
+  Reference, Social, Shopping) to add popular sites with sensible defaults, plus a **From bookmark…** picker under **Add a site** to add any browser bookmark.
+- **Link context menus**: Right-click any link on a web page to choose **Open in SideSites** (full panel) or **Open in SideSites Panel** → **Top** / **Bottom**.
 - **Keyboard friendly**: In the menu, press **`1`**–**`9`** to open the corresponding site, or use the arrow keys and **`Enter`**.
 - **Manage sites and settings…**: Located below your saved sites (and pairs) to open the three-tabbed settings page (**Sites**, **Pairs**, and **Settings**).
 - **Open any URL**: Below **Manage sites and settings…**, you'll find:
@@ -90,6 +91,8 @@ Back/Forward/Reload navigation from the menu.
 - **`storage`**: Stores the user's configured site list (`chrome.storage.sync`), UI preferences and per-site fit dimensions
   (`chrome.storage.local`), and per-window active sidebar state (`chrome.storage.session`).
 - **`favicon`**: Displays site favicons in the extension popup menu and settings page using Chrome's built-in `/_favicon/` cache.
+- **`contextMenus`**: Adds **Open in SideSites** and **Open in SideSites Panel** (**Top** / **Bottom**) options to the right-click context menu for links.
+- **`bookmarks`**: Reads the user's browser bookmarks for the **From bookmark…** picker in the settings page.
 - **`host_permissions` (`<all_urls>`)**: Required because users can add any URL to the side panel (and sites frequently redirect
   across authentication domains), which is needed by `declarativeNetRequest`, `browsingData`, `scripting`, and the
   `frame-reporter.js` content script.

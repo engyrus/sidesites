@@ -25,7 +25,7 @@ browser's native side panel, including sites that normally refuse to be shown in
   Reference, Social, Shopping) to add popular sites with sensible defaults, plus a **From bookmark…** picker under **Add a site** to add any browser bookmark.
 - **Context menus**: Right-click any link, page, or frame (`<iframe>`) and open the **SideSites** menu to choose **Open in SideSites**, **Open in Top Panel**, or **Open in Bottom Panel**.
 - **Keyboard friendly**: In the menu, press **`1`**–**`9`** to open the corresponding site, or use the arrow keys and **`Enter`**.
-- **Manage sites and settings…**: Located below your saved sites (and pairs) to open the three-tabbed settings page (**Sites**, **Pairs**, and **Settings**).
+- **Manage sites and settings…**: Located below your saved sites (and pairs) to open the three-tabbed settings page (**Sites**, **Pairs**, and **Settings**). The **Settings** tab lets you configure toolbar restore behavior, restoring the last navigated URL, split-pane hover vs. click focus, close (`×`) button position (top-right or top-left), right-click context menus, default Desktop/Mobile & Fit mode for ad-hoc URLs and links, JSON export/import of sites and pairs, resetting remembered Fit widths, and keyboard shortcuts.
 - **Open any URL**: Below **Manage sites and settings…**, you'll find:
   - **Open side site in a new tab**: opens the page the sidebar is currently showing in a regular tab.
   - **Open current tab as side site**: shows the current tab's page in the sidebar.

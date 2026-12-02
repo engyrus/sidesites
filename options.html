@@ -116,12 +116,65 @@
     </div>
 
     <div id="tab-settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
-      <section>
+      <section class="settings-card">
+        <h2>Toolbar &amp; startup</h2>
+        <label class="setting-check">
+          <input id="setting-toolbar-restore" type="checkbox">
+          <span>Return directly to the previous SideSites view when clicking the toolbar icon when the sidebar is hidden</span>
+        </label>
+        <label class="setting-check">
+          <input id="setting-restore-last-url" type="checkbox">
+          <span>Restore the last navigated URL (not the site's main page) in each pane when reopening the sidebar</span>
+        </label>
+      </section>
+
+      <section class="settings-card">
         <h2>Split pane</h2>
-        <label class="fit-check">
+        <label class="setting-check">
           <input id="remember-split-pane" type="checkbox">
           <span>Remember last site opened in each pane (instead of showing the site picker when splitting)</span>
         </label>
+        <label class="setting-check">
+          <input id="setting-hover-focus" type="checkbox">
+          <span>Focus split panes on hover (when off, click inside a pane to focus it)</span>
+        </label>
+        <div class="setting-row">
+          <label for="setting-close-corner">Close (&times;) button position</label>
+          <select id="setting-close-corner">
+            <option value="right">Top-right</option>
+            <option value="left">Top-left</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="settings-card">
+        <h2>Context menus &amp; ad-hoc defaults</h2>
+        <label class="setting-check">
+          <input id="setting-context-menus" type="checkbox">
+          <span>Show SideSites in right-click context menus (links, pages, and frames)</span>
+        </label>
+        <div class="setting-row">
+          <span>Default mode for ad-hoc URLs &amp; links</span>
+          <div class="setting-controls">
+            <button id="setting-adhoc-ua" type="button" class="ua"></button>
+            <label class="fit-check" title="Zoom down to fit the sidebar if the page is wider than the sidebar">
+              <input id="setting-adhoc-fit" type="checkbox">
+              <span>Fit</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-card">
+        <h2>Backup &amp; maintenance</h2>
+        <div class="settings-actions">
+          <button id="export-data" type="button" class="secondary">Export sites &amp; pairs&hellip;</button>
+          <button id="import-data" type="button" class="secondary">Import sites &amp; pairs&hellip;</button>
+          <input id="import-file" type="file" accept=".json,application/json" hidden>
+          <button id="reset-fit" type="button" class="secondary">Reset remembered Fit widths</button>
+          <button id="shortcuts-settings" type="button" class="secondary">Keyboard shortcuts&hellip;</button>
+        </div>
+        <p id="maintenance-status" class="muted" role="status" hidden></p>
       </section>
     </div>
   </main>

@@ -1,5 +1,5 @@
 import {
-  getSites, saveSites, getPairs, savePairs, newId, normalizeUrl, windowKey, currentPageKey,
+  getSites, saveSites, getPairs, savePairs, getSettings, newId, normalizeUrl, windowKey, currentPageKey,
   faviconUrl, hostnameOf, isMobile, isFit, LAST_SITE_KEY, UA_DESKTOP, UA_MOBILE,
 } from './sites.js';
 
@@ -30,6 +30,7 @@ const LAST_PANE_SITE_KEY = 'lastPaneSite';
 const { id: windowId } = await chrome.windows.getCurrent();
 const sites = await getSites();
 let pairs = await getPairs();
+const settings = await getSettings();
 const { [windowKey(windowId)]: requested } = await chrome.storage.session.get(windowKey(windowId));
 const {
   [LAST_SITE_KEY]: lastId,
@@ -516,7 +517,8 @@ function openCurrentTab(target = null) {
       id: `adhoc:${newId()}`,
       title: activeTab.title || hostnameOf(currentTabUrl),
       url: currentTabUrl,
-      userAgent: UA_DESKTOP,
+      userAgent: settings.defaultAdhocUa,
+      fit: settings.defaultAdhocFit,
     },
     { target }
   );
@@ -559,10 +561,10 @@ urlInput.addEventListener('input', () => {
   updateNameVisibility();
 });
 
-let adhocUa = UA_DESKTOP;
-let adhocFit = false;
-renderUaButton(adhocUaBtn, false);
-renderFitButton(adhocFitBtn, false);
+let adhocUa = settings.defaultAdhocUa;
+let adhocFit = settings.defaultAdhocFit;
+renderUaButton(adhocUaBtn, adhocUa === UA_MOBILE);
+renderFitButton(adhocFitBtn, adhocFit);
 
 adhocUaBtn.addEventListener('click', () => {
   adhocUa = adhocUa === UA_MOBILE ? UA_DESKTOP : UA_MOBILE;

@@ -12,8 +12,8 @@
 // which is where side panel frames live. Ordinary browsing in tabs is never affected.
 
 import {
-  getSites, originOf, relatedOriginsOf, ruleDomainsForSite, isMobile, mobileUserAgent,
-  windowKey, currentPageKey, newId, normalizeUrl, hostnameOf, SITES_KEY, UA_DESKTOP,
+  getSites, getSettings, originOf, relatedOriginsOf, ruleDomainsForSite, isMobile, mobileUserAgent,
+  windowKey, currentPageKey, newId, normalizeUrl, hostnameOf, SITES_KEY, SETTINGS_KEY, UA_DESKTOP,
 } from './sites.js';
 
 const RULE_SPOOF_NAVIGATION = 1;
@@ -224,8 +224,10 @@ const MENU_OPEN_BOTTOM = 'open-link-bottom';
 const MENU_CONTEXTS = ['link', 'page', 'frame'];
 const MENU_URL_PATTERNS = ['http://*/*', 'https://*/*'];
 
-function setupContextMenus() {
+async function setupContextMenus() {
+  const settings = await getSettings();
   chrome.contextMenus.removeAll(() => {
+    if (!settings.showContextMenus) return;
     chrome.contextMenus.create({
       id: MENU_OPEN_FULL,
       title: 'Open in SideSites',
@@ -281,14 +283,14 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     const windowId = hasWindow ? tab.windowId : (await chrome.windows.getLastFocused()).id;
     if (typeof windowId !== 'number' || windowId < 0) return;
 
-    const sites = await getSites();
+    const [sites, settings] = await Promise.all([getSites(), getSettings()]);
     const saved = sites.find((s) => s.url === url);
     const site = saved ?? {
       id: `adhoc:${newId()}`,
       title: hostnameOf(url),
       url,
-      userAgent: UA_DESKTOP,
-      fit: false,
+      userAgent: settings.defaultAdhocUa,
+      fit: settings.defaultAdhocFit,
     };
 
     const key = windowKey(windowId);
@@ -334,12 +336,13 @@ async function isPanelOpenInWindow(windowId) {
 async function syncActionPopupForWindow(windowId) {
   if (typeof windowId !== 'number' || windowId < 0) return;
   const key = windowKey(windowId);
-  const [{ [key]: req }, panelOpen, tabs] = await Promise.all([
+  const [{ [key]: req }, panelOpen, settings, tabs] = await Promise.all([
     chrome.storage.session.get(key),
     isPanelOpenInWindow(windowId),
+    getSettings(),
     chrome.tabs.query({ windowId }).catch(() => []),
   ]);
-  const popup = panelOpen || !req ? 'popup.html' : '';
+  const popup = !settings.toolbarRestore || panelOpen || !req ? 'popup.html' : '';
   await Promise.all(
     tabs
       .filter((t) => typeof t.id === 'number')
@@ -383,6 +386,11 @@ chrome.tabs.onCreated.addListener((tab) => {
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[SETTINGS_KEY]) {
+    setupContextMenus();
+    syncAllActionPopups();
+    return;
+  }
   if (area !== 'session') return;
   for (const key of Object.keys(changes)) {
     if (!key.startsWith('win:')) continue;

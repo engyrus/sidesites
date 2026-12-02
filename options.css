@@ -324,6 +324,51 @@ footer {
   color: var(--muted);
 }
 
+/* Settings tab */
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings-card h2 {
+  margin: 0 0 2px;
+}
+.setting-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+.setting-check input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 4px;
+}
+.setting-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#maintenance-status {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
 /* Bookmark picker dialog */
 #bookmark-dialog {
   width: min(520px, calc(100vw - 32px));

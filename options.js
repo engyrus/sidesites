@@ -1,6 +1,7 @@
 import {
-  getSites, saveSites, getPairs, savePairs, newId, normalizeUrl, hostnameOf, canonicalHost,
-  faviconUrl, isMobile, isFit, SITES_KEY, PAIRS_KEY, UA_DESKTOP, UA_MOBILE,
+  getSites, saveSites, getPairs, savePairs, getSettings, saveSettings, newId, normalizeUrl,
+  hostnameOf, canonicalHost, faviconUrl, isMobile, isFit, SITES_KEY, PAIRS_KEY, SITE_FIT_KEY,
+  SETTINGS_KEY, DEFAULT_SETTINGS, UA_DESKTOP, UA_MOBILE,
 } from './sites.js';
 
 const list = document.getElementById('sites');
@@ -658,7 +659,7 @@ addPairForm.addEventListener('submit', (event) => {
   renderPairs();
 });
 
-// ---- Misc ----
+// ---- Settings & maintenance ----
 
 const REMEMBER_SPLIT_PANE_KEY = 'rememberSplitPane';
 const rememberSplitBox = document.getElementById('remember-split-pane');
@@ -669,15 +670,131 @@ rememberSplitBox.addEventListener('change', () => {
   chrome.storage.local.set({ [REMEMBER_SPLIT_PANE_KEY]: rememberSplitBox.checked });
 });
 
-document.getElementById('shortcuts').addEventListener('click', (event) => {
-  event.preventDefault();
-  chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+const settingToolbarRestore = document.getElementById('setting-toolbar-restore');
+const settingRestoreLastUrl = document.getElementById('setting-restore-last-url');
+const settingHoverFocus = document.getElementById('setting-hover-focus');
+const settingCloseCorner = document.getElementById('setting-close-corner');
+const settingContextMenus = document.getElementById('setting-context-menus');
+const settingAdhocUa = document.getElementById('setting-adhoc-ua');
+const settingAdhocFit = document.getElementById('setting-adhoc-fit');
+
+let settings = await getSettings();
+
+function renderSettings() {
+  settingToolbarRestore.checked = Boolean(settings.toolbarRestore);
+  settingRestoreLastUrl.checked = Boolean(settings.restoreLastUrl);
+  settingHoverFocus.checked = Boolean(settings.hoverFocus);
+  settingCloseCorner.value = settings.closeButtonCorner === 'left' ? 'left' : 'right';
+  settingContextMenus.checked = Boolean(settings.showContextMenus);
+  renderUaButton(settingAdhocUa, settings.defaultAdhocUa);
+  settingAdhocFit.checked = Boolean(settings.defaultAdhocFit);
+}
+
+async function updateSetting(partial) {
+  settings = await saveSettings(partial);
+  renderSettings();
+}
+
+settingToolbarRestore.addEventListener('change', () => updateSetting({ toolbarRestore: settingToolbarRestore.checked }));
+settingRestoreLastUrl.addEventListener('change', () => updateSetting({ restoreLastUrl: settingRestoreLastUrl.checked }));
+settingHoverFocus.addEventListener('change', () => updateSetting({ hoverFocus: settingHoverFocus.checked }));
+settingCloseCorner.addEventListener('change', () => updateSetting({ closeButtonCorner: settingCloseCorner.value }));
+settingContextMenus.addEventListener('change', () => updateSetting({ showContextMenus: settingContextMenus.checked }));
+settingAdhocUa.addEventListener('click', () => updateSetting({ defaultAdhocUa: toggledMode(settingAdhocUa.dataset.mode) }));
+settingAdhocFit.addEventListener('change', () => updateSetting({ defaultAdhocFit: settingAdhocFit.checked }));
+
+const maintenanceStatus = document.getElementById('maintenance-status');
+function showMaintenanceStatus(message, isError = false) {
+  maintenanceStatus.textContent = message;
+  maintenanceStatus.className = isError ? 'error' : 'muted';
+  maintenanceStatus.hidden = !message;
+}
+
+document.getElementById('export-data').addEventListener('click', () => {
+  const data = { version: 1, sites, pairs };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'sidesites-backup.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showMaintenanceStatus(`Exported ${sites.length} site(s) and ${pairs.length} pair(s).`);
 });
+
+const importFile = document.getElementById('import-file');
+document.getElementById('import-data').addEventListener('click', () => {
+  importFile.value = '';
+  importFile.click();
+});
+
+importFile.addEventListener('change', async () => {
+  const file = importFile.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || !Array.isArray(parsed.sites)) {
+      throw new Error('File must contain a "sites" array.');
+    }
+    const nextSites = [];
+    for (const raw of parsed.sites) {
+      const url = normalizeUrl(raw?.url);
+      if (!url) continue;
+      nextSites.push({
+        id: typeof raw.id === 'string' && raw.id ? raw.id : newId(),
+        title: String(raw.title ?? '').trim() || hostnameOf(url),
+        url,
+        userAgent: raw.userAgent === UA_MOBILE ? UA_MOBILE : UA_DESKTOP,
+        fit: Boolean(raw.fit),
+      });
+    }
+    const siteById = new Map(nextSites.map((s) => [s.id, s]));
+    const nextPairs = [];
+    if (Array.isArray(parsed.pairs)) {
+      for (const raw of parsed.pairs) {
+        const top = siteById.get(raw?.top?.id);
+        const bottom = siteById.get(raw?.bottom?.id);
+        if (!top || !bottom) continue;
+        nextPairs.push({
+          id: typeof raw.id === 'string' && raw.id ? raw.id : newId(),
+          top: toPayload(top),
+          bottom: toPayload(bottom),
+        });
+      }
+    }
+    sites = nextSites;
+    pairs = nextPairs;
+    await Promise.all([saveSites(sites), savePairs(pairs)]);
+    render();
+    renderPairs();
+    showMaintenanceStatus(`Imported ${sites.length} site(s) and ${pairs.length} pair(s).`);
+  } catch (err) {
+    showMaintenanceStatus(`Import failed: ${err?.message || 'invalid JSON file.'}`, true);
+  }
+});
+
+document.getElementById('reset-fit').addEventListener('click', async () => {
+  await chrome.storage.local.remove(SITE_FIT_KEY);
+  showMaintenanceStatus('Cleared remembered Fit widths.');
+});
+
+for (const id of ['shortcuts', 'shortcuts-settings']) {
+  document.getElementById(id)?.addEventListener('click', (event) => {
+    event.preventDefault();
+    chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+  });
+}
 
 // Pick up changes made elsewhere (another settings tab, or sync from another device).
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes[REMEMBER_SPLIT_PANE_KEY]) {
-    rememberSplitBox.checked = Boolean(changes[REMEMBER_SPLIT_PANE_KEY].newValue);
+  if (area === 'local') {
+    if (changes[REMEMBER_SPLIT_PANE_KEY]) {
+      rememberSplitBox.checked = Boolean(changes[REMEMBER_SPLIT_PANE_KEY].newValue);
+    }
+    if (changes[SETTINGS_KEY]) {
+      settings = { ...DEFAULT_SETTINGS, ...(changes[SETTINGS_KEY].newValue ?? {}) };
+      renderSettings();
+    }
     return;
   }
   if (area !== 'sync') return;
@@ -700,3 +817,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 render();
 renderPairs();
+renderSettings();

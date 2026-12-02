@@ -11,9 +11,20 @@ export const SITES_KEY = 'sites';
 export const PAIRS_KEY = 'pairs';
 export const LAST_SITE_KEY = 'lastSiteId';
 export const SITE_FIT_KEY = 'siteFit';
+export const SETTINGS_KEY = 'settings';
 
 export const UA_DESKTOP = 'desktop';
 export const UA_MOBILE = 'mobile';
+
+export const DEFAULT_SETTINGS = {
+  toolbarRestore: true,
+  restoreLastUrl: true,
+  hoverFocus: true,
+  closeButtonCorner: 'right',
+  showContextMenus: true,
+  defaultAdhocUa: UA_DESKTOP,
+  defaultAdhocFit: false,
+};
 
 export function isMobile(site) {
   return site?.userAgent === UA_MOBILE;
@@ -56,6 +67,17 @@ export async function getPairs() {
 
 export async function savePairs(pairs) {
   await chrome.storage.sync.set({ [PAIRS_KEY]: pairs });
+}
+
+export async function getSettings() {
+  const { [SETTINGS_KEY]: raw } = await chrome.storage.local.get(SETTINGS_KEY);
+  return { ...DEFAULT_SETTINGS, ...(raw && typeof raw === 'object' ? raw : {}) };
+}
+
+export async function saveSettings(partial) {
+  const next = { ...(await getSettings()), ...partial };
+  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+  return next;
 }
 
 export function newId() {

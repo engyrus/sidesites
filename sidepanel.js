@@ -1,6 +1,6 @@
 import {
-  getSites, windowKey, currentPageKey, siteFitKey, faviconUrl, hostnameOf, newId, normalizeUrl,
-  isMobile, isFit, UA_DESKTOP, UA_MOBILE, LAST_SITE_KEY, SITES_KEY, SITE_FIT_KEY,
+  getSites, getSettings, windowKey, currentPageKey, siteFitKey, faviconUrl, hostnameOf, newId, normalizeUrl,
+  isMobile, isFit, UA_DESKTOP, UA_MOBILE, LAST_SITE_KEY, SITES_KEY, SITE_FIT_KEY, SETTINGS_KEY, DEFAULT_SETTINGS,
 } from './sites.js';
 
 const SPLIT_RATIO_KEY = 'splitRatio';
@@ -52,6 +52,12 @@ const {
   REMEMBER_SPLIT_PANE_KEY,
   LAST_PANE_SITE_KEY,
 ]);
+
+let settings = await getSettings();
+function applySettings() {
+  document.body.classList.toggle('close-left', settings.closeButtonCorner === 'left');
+}
+applySettings();
 
 let lastRequestTs = null;
 let splitMode = false;
@@ -299,8 +305,8 @@ function showPanePicker(pane, sites) {
   input.spellcheck = false;
   input.setAttribute('aria-label', 'URL');
 
-  let ua = UA_DESKTOP;
-  let fit = false;
+  let ua = settings.defaultAdhocUa;
+  let fit = settings.defaultAdhocFit;
 
   const uaBtn = document.createElement('button');
   uaBtn.type = 'button';
@@ -565,6 +571,10 @@ window.addEventListener('message', (event) => {
     pane.requiredWidth = width;
     applyFitScale(pane);
     rememberFit(pane);
+  } else if (event.data?.type === 'sidesites-pane-active') {
+    if (splitMode && focusedPane !== pane.name) {
+      setFocusedPane(pane.name);
+    }
   }
 });
 
@@ -582,7 +592,7 @@ async function loadInitial() {
 
   if (request) {
     lastRequestTs = request.ts;
-    const restoreUrls = cur?.requestTs === request.ts ? cur : null;
+    const restoreUrls = settings.restoreLastUrl && cur?.requestTs === request.ts ? cur : null;
     await applyRequest(request, sites, { restoreUrls });
     return;
   }
@@ -597,6 +607,13 @@ async function loadInitial() {
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[SETTINGS_KEY]) {
+    settings = { ...DEFAULT_SETTINGS, ...(changes[SETTINGS_KEY].newValue ?? {}) };
+    applySettings();
+  }
+  if (area === 'local' && changes[SITE_FIT_KEY] && !changes[SITE_FIT_KEY].newValue) {
+    for (const k of Object.keys(savedFits)) delete savedFits[k];
+  }
   // The popup picked a site or changed split layout for this window.
   if (area === 'session' && changes[myKey]?.newValue) {
     const request = changes[myKey].newValue;
@@ -685,7 +702,12 @@ async function exitSplitKeeping(targetPane) {
 
 for (const pane of [panes.top, panes.bottom]) {
   pane.el.addEventListener('pointerenter', () => {
-    if (splitMode && !draggingSplit && focusedPane !== pane.name) {
+    if (settings.hoverFocus && splitMode && !draggingSplit && focusedPane !== pane.name) {
+      setFocusedPane(pane.name);
+    }
+  });
+  pane.el.addEventListener('pointerdown', () => {
+    if (splitMode && focusedPane !== pane.name) {
       setFocusedPane(pane.name);
     }
   });

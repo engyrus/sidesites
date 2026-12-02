@@ -4,6 +4,9 @@ import {
   SETTINGS_KEY, DEFAULT_SETTINGS, UA_DESKTOP, UA_MOBILE,
 } from './sites.js';
 
+const versionEl = document.getElementById('version');
+if (versionEl) versionEl.textContent = `v${chrome.runtime.getManifest().version}`;
+
 const list = document.getElementById('sites');
 const template = document.getElementById('row-template');
 const addForm = document.getElementById('add');
@@ -677,6 +680,8 @@ const settingCloseCorner = document.getElementById('setting-close-corner');
 const settingContextMenus = document.getElementById('setting-context-menus');
 const settingAdhocUa = document.getElementById('setting-adhoc-ua');
 const settingAdhocFit = document.getElementById('setting-adhoc-fit');
+const pairsFocusNote = document.getElementById('pairs-focus-note');
+const pairsCornerNote = document.getElementById('pairs-corner-note');
 
 let settings = await getSettings();
 
@@ -688,6 +693,8 @@ function renderSettings() {
   settingContextMenus.checked = Boolean(settings.showContextMenus);
   renderUaButton(settingAdhocUa, settings.defaultAdhocUa);
   settingAdhocFit.checked = Boolean(settings.defaultAdhocFit);
+  pairsFocusNote.textContent = settings.hoverFocus ? 'hover over' : 'click in';
+  pairsCornerNote.textContent = settings.closeButtonCorner === 'left' ? 'upper-left' : 'upper-right';
 }
 
 async function updateSetting(partial) {

@@ -1,7 +1,7 @@
 import {
   getSites, saveSites, getPairs, savePairs, getSettings, saveSettings, newId, normalizeUrl,
-  hostnameOf, canonicalHost, faviconUrl, isMobile, isFit, SITES_KEY, PAIRS_KEY, SITE_FIT_KEY,
-  SETTINGS_KEY, DEFAULT_SETTINGS, UA_DESKTOP, UA_MOBILE,
+  hostnameOf, canonicalHost, faviconUrl, isMobile, isFit, unsupportedReason, SITES_KEY, PAIRS_KEY,
+  SITE_FIT_KEY, SETTINGS_KEY, DEFAULT_SETTINGS, UA_DESKTOP, UA_MOBILE,
 } from './sites.js';
 
 const versionEl = document.getElementById('version');
@@ -262,12 +262,23 @@ function render() {
       commit();
     });
 
-    url.addEventListener('input', () => url.classList.toggle('invalid', !normalizeUrl(url.value)));
+    url.addEventListener('input', () => {
+      const normalized = normalizeUrl(url.value);
+      const unsupported = normalized ? unsupportedReason(normalized) : null;
+      url.classList.toggle('invalid', !normalized || Boolean(unsupported));
+      url.title = unsupported ?? '';
+    });
     url.addEventListener('change', () => {
       const normalized = normalizeUrl(url.value);
-      if (!normalized) return; // leave the invalid text in place, marked red, without saving
+      const unsupported = normalized ? unsupportedReason(normalized) : null;
+      if (!normalized || unsupported) {
+        url.classList.add('invalid');
+        url.title = unsupported ?? '';
+        return; // leave the invalid/unsupported text in place, marked red, without saving
+      }
       site.url = normalized;
       url.value = normalized;
+      url.title = '';
       title.placeholder = hostnameOf(normalized);
       favicon.src = faviconUrl(normalized, 16);
       renderPopular();
@@ -393,6 +404,13 @@ addForm.addEventListener('submit', (event) => {
     addUrl.focus();
     return;
   }
+  const unsupported = unsupportedReason(url);
+  if (unsupported) {
+    addUrl.classList.add('invalid');
+    showAddError(unsupported);
+    addUrl.focus();
+    return;
+  }
   sites.push({
     id: newId(),
     title: addTitle.value.trim() || hostnameOf(url),
@@ -438,7 +456,13 @@ function createBookmarkButton(node) {
   host.className = 'bookmark-url';
   host.textContent = hostnameOf(url);
 
+  const unsupported = unsupportedReason(url);
   btn.append(img, title, host);
+  if (unsupported) {
+    btn.disabled = true;
+    btn.title = unsupported;
+    return btn;
+  }
   btn.addEventListener('click', () => {
     sites.push({
       id: newId(),
@@ -746,7 +770,7 @@ importFile.addEventListener('change', async () => {
     const nextSites = [];
     for (const raw of parsed.sites) {
       const url = normalizeUrl(raw?.url);
-      if (!url) continue;
+      if (!url || unsupportedReason(url)) continue;
       nextSites.push({
         id: typeof raw.id === 'string' && raw.id ? raw.id : newId(),
         title: String(raw.title ?? '').trim() || hostnameOf(url),

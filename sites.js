@@ -110,6 +110,18 @@ export function hostnameOf(url) {
   }
 }
 
+/**
+ * Returns an explanation string if a URL is known to be incompatible with the side panel
+ * (e.g. Gmail's client-side JS requires running as window.top), or null if allowed.
+ */
+export function unsupportedReason(url) {
+  const host = canonicalHost(hostnameOf(url));
+  if (host === 'mail.google.com' || host === 'gmail.com') {
+    return 'Gmail cannot be loaded in the side panel due to browser security restrictions.';
+  }
+  return null;
+}
+
 export function originOf(url) {
   try {
     return new URL(url).origin;

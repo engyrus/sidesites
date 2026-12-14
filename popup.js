@@ -1,6 +1,6 @@
 import {
   getSites, saveSites, getPairs, savePairs, getSettings, newId, normalizeUrl, windowKey, currentPageKey,
-  faviconUrl, hostnameOf, isMobile, isFit, LAST_SITE_KEY, UA_DESKTOP, UA_MOBILE,
+  faviconUrl, hostnameOf, isMobile, isFit, unsupportedReason, LAST_SITE_KEY, UA_DESKTOP, UA_MOBILE,
 } from './sites.js';
 
 const list = document.getElementById('sites');
@@ -506,10 +506,13 @@ sidebarToTab.addEventListener('click', () => {
 // "Open current tab as side site": show the active tab's page in the sidebar. If it's one of the
 // saved sites, use that (with its saved desktop/mobile setting); otherwise open it as a one-off.
 const tabToSidebar = document.getElementById('tab-to-sidebar');
-tabToSidebar.disabled = !currentTabUrl;
-tabToSidebar.title = currentTabUrl
-  ? `${currentTabUrl}\nRight-click to target a pane`
-  : 'This tab can\u2019t be shown in the sidebar';
+const currentTabUnsupported = currentTabUrl ? unsupportedReason(currentTabUrl) : null;
+tabToSidebar.disabled = !currentTabUrl || Boolean(currentTabUnsupported);
+tabToSidebar.title = currentTabUnsupported
+  ? currentTabUnsupported
+  : currentTabUrl
+    ? `${currentTabUrl}\nRight-click to target a pane`
+    : 'This tab can\u2019t be shown in the sidebar';
 function openCurrentTab(target = null) {
   const saved = sites.find((s) => s.url === currentTabUrl);
   chooseSite(
@@ -526,7 +529,7 @@ function openCurrentTab(target = null) {
 
 tabToSidebar.addEventListener('click', () => openCurrentTab());
 tabToSidebar.addEventListener('contextmenu', (event) => {
-  if (!currentTabUrl) return;
+  if (!currentTabUrl || currentTabUnsupported) return;
   event.preventDefault();
   showContextMenu((target) => openCurrentTab(target), event.clientX, event.clientY);
 });
@@ -580,6 +583,12 @@ function submitAdhocUrl(target = null) {
   const url = normalizeUrl(urlInput.value);
   if (!url) {
     showUrlError('Please enter a valid web address.');
+    urlInput.focus();
+    return;
+  }
+  const unsupported = unsupportedReason(url);
+  if (unsupported) {
+    showUrlError(unsupported);
     urlInput.focus();
     return;
   }

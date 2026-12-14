@@ -1,6 +1,7 @@
 import {
   getSites, getSettings, windowKey, currentPageKey, siteFitKey, faviconUrl, hostnameOf, newId, normalizeUrl,
-  isMobile, isFit, UA_DESKTOP, UA_MOBILE, LAST_SITE_KEY, SITES_KEY, SITE_FIT_KEY, SETTINGS_KEY, DEFAULT_SETTINGS,
+  isMobile, isFit, unsupportedReason, UA_DESKTOP, UA_MOBILE, LAST_SITE_KEY, SITES_KEY, SITE_FIT_KEY,
+  SETTINGS_KEY, DEFAULT_SETTINGS,
 } from './sites.js';
 
 const SPLIT_RATIO_KEY = 'splitRatio';
@@ -360,6 +361,14 @@ function showPanePicker(pane, sites) {
     const url = normalizeUrl(input.value);
     if (!url) {
       error.textContent = 'Please enter a valid web address.';
+      error.hidden = false;
+      input.classList.add('invalid');
+      input.focus();
+      return;
+    }
+    const unsupported = unsupportedReason(url);
+    if (unsupported) {
+      error.textContent = unsupported;
       error.hidden = false;
       input.classList.add('invalid');
       input.focus();

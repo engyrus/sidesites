@@ -470,10 +470,14 @@ footer {
   background: none;
   text-align: left;
 }
-.bookmark-item:hover,
+.bookmark-item:hover:not(:disabled),
 .bookmark-item:focus-visible {
   background: var(--hover);
   outline: none;
+}
+.bookmark-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .bookmark-item img {
   flex: none;

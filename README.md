@@ -108,8 +108,8 @@ Back/Forward/Reload navigation from the menu.
 
 ## Limitations
 
-- **Gmail** currently does not work in the side panel (it displays a "Temporary Error" page due to Google's framing and
-  session restrictions); we're working on it.
+- **Gmail** is not supported and cannot be loaded in the side panel (its client-side JavaScript requires running as the
+  top-level window, which Chrome Manifest V3 extensions cannot override inside an `<iframe>`).
 - Some sites detect that they're framed using JavaScript, or refuse to let you sign in inside a frame. If signing in doesn't
   work in the side panel, sign in using a regular tab, then reopen the site in the side panel.
 - Mobile mode changes what the site is *told*, not the device: touch-only features and `pointer: coarse` media queries
